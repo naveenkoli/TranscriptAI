@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ app_name }} — Audio to Text AI</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+</head>
+<body>
+    <div class="app-container">
+
+        <!-- Header -->
+        <header class="header">
+            <div class="header-inner">
+                <div class="logo">
+                    <div class="logo-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" width="22" height="22">
+                            <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                            <line x1="12" y1="19" x2="12" y2="23"/>
+                            <line x1="8" y1="23" x2="16" y2="23"/>
+                        </svg>
+                    </div>
+                    <h1>Transcript<span>AI</span></h1>
+                </div>
+                <div class="header-meta">
+                    v{{ version }} &middot; Faster-Whisper {{ model_name }}
+                </div>
+            </div>
+        </header>
+
+        <!-- Language Selector -->
+        <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
+            <label for="language-select" style="font-size:13px; color:var(--text-secondary); font-weight:500;">Language:</label>
+            <select id="language-select" style="background:var(--bg-secondary); border:1px solid var(--border); color:var(--text-primary); padding:6px 12px; border-radius:var(--radius-xs); font-family:var(--font); font-size:13px;">
+                <option value="en">English</option>
+                <option value="es">Spanish</option>
+                <option value="fr">French</option>
+                <option value="de">German</option>
+                <option value="it">Italian</option>
+                <option value="pt">Portuguese</option>
+                <option value="zh">Chinese</option>
+                <option value="ja">Japanese</option>
+                <option value="ko">Korean</option>
+                <option value="hi">Hindi</option>
+                <option value="ar">Arabic</option>
+                <option value="ru">Russian</option>
+                <option value="auto">Auto-detect</option>
+            </select>
+        </div>
+
+        <!-- Tabs -->
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="upload">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                Upload File
+            </button>
+            <button class="tab-btn" data-tab="microphone">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path d="M19 10v2a7 7 0 01-14 0v-2"/></svg>
+                Microphone
+            </button>
+            <button class="tab-btn" data-tab="live">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 010 8.49"/><path d="M19.07 4.93a10 10 0 010 14.14"/><path d="M7.76 16.24a6 6 0 010-8.49"/><path d="M4.93 19.07a10 10 0 010-14.14"/></svg>
+                Live
+            </button>
+            <button class="tab-btn" data-tab="history">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                History
+            </button>
+        </div>
+
+        <!-- Upload Tab -->
+        <div id="tab-upload" class="tab-content active">
+            <div class="upload-zone" id="upload-zone">
+                <input type="file" id="file-input" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.wma,.opus">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
+                    <polyline points="17 8 12 3 7 8"/>
+                    <line x1="12" y1="3" x2="12" y2="15"/>
+                </svg>
+                <h3>Drop your audio file here</h3>
+                <p>or click to browse</p>
+                <div class="formats">MP3 &middot; WAV &middot; M4A &middot; AAC &middot; FLAC &middot; OGG &middot; WMA &middot; OPUS</div>
+            </div>
+        </div>
+
+        <!-- Microphone Tab -->
+        <div id="tab-microphone" class="tab-content">
+            <div class="mic-section">
+                <button class="mic-btn" id="mic-btn" onclick="toggleRecording()">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="23"/>
+                        <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                </button>
+                <div class="mic-status" id="mic-status">Click to start recording</div>
+                <div class="mic-timer" id="mic-timer">00:00</div>
+                <canvas class="waveform-canvas" id="waveform"></canvas>
+            </div>
+        </div>
+
+        <!-- Live Transcription Tab -->
+        <div id="tab-live" class="tab-content">
+            <div class="live-section">
+                <div class="live-controls">
+                    <button class="live-btn" id="live-btn" onclick="toggleLive()">
+                        <div class="live-btn-inner">
+                            <svg class="live-icon-start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="2"/>
+                                <path d="M16.24 7.76a6 6 0 010 8.49"/>
+                                <path d="M19.07 4.93a10 10 0 010 14.14"/>
+                                <path d="M7.76 16.24a6 6 0 010-8.49"/>
+                                <path d="M4.93 19.07a10 10 0 010-14.14"/>
+                            </svg>
+                            <svg class="live-icon-stop" viewBox="0 0 24 24" fill="currentColor" style="display:none;">
+                                <rect x="6" y="6" width="12" height="12" rx="2"/>
+                            </svg>
+                        </div>
+                    </button>
+                    <div class="live-status" id="live-status">Click to start live transcription</div>
+                    <div class="live-timer" id="live-timer">00:00</div>
+                    <canvas class="waveform-canvas" id="live-waveform"></canvas>
+                </div>
+
+                <div class="live-transcript-container" id="live-transcript-container">
+                    <div class="live-transcript-header">
+                        <h3>Live Transcript</h3>
+                        <div class="live-indicator" id="live-indicator">
+                            <span class="live-dot"></span> Waiting
+                        </div>
+                    </div>
+                    <div class="live-transcript-body" id="live-transcript-body">
+                        <div class="live-empty">Your live transcript will appear here as you speak...</div>
+                    </div>
+                    <div class="live-transcript-footer" id="live-transcript-footer" style="display:none;">
+                        <button class="btn btn-primary" onclick="copyLiveTranscript()">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                            Copy All
+                        </button>
+                        <button class="btn" onclick="clearLiveTranscript()">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6m3 0V4a2 2 0 012-2h4a2 2 0 012 2v2"/></svg>
+                            Clear
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- History Tab -->
+        <div id="tab-history" class="tab-content">
+            <div id="history-container">
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                    <h3>No transcriptions yet</h3>
+                    <p>Upload an audio file or record from your microphone to get started.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Pipeline Progress -->
+        <div class="progress-container" id="progress-container">
+            <div class="pipeline">
+                <div class="pipeline-step" data-step="ingestion">Ingestion</div>
+                <div class="pipeline-step" data-step="preprocessor">Preprocessing</div>
+                <div class="pipeline-step" data-step="transcription">Transcription</div>
+                <div class="pipeline-step" data-step="validation">Validation</div>
+                <div class="pipeline-step" data-step="storage">Storage</div>
+            </div>
+            <div class="progress-header">
+                <span class="progress-label" id="progress-label">Processing...</span>
+                <span class="progress-pct" id="progress-pct">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill"></div>
+            </div>
+            <div class="progress-message" id="progress-message">Initializing pipeline...</div>
+        </div>
+
+        <!-- Results -->
+        <div id="result-container"></div>
+
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

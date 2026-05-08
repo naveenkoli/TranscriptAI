@@ -1,0 +1,58 @@
+# ── Python ────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual Environments ──────────────────────────
+venv/
+.venv/
+env/
+ENV/
+
+# ── Environment / Secrets ─────────────────────────
+.env
+.env.local
+.env.*.local
+# Keep the example template
+!.env.example
+
+# ── Database ──────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+
+# ── Runtime directories ───────────────────────────
+uploads/
+exports/
+logs/
+models/
+
+# ── Build / Dist ──────────────────────────────────
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+
+# ── Testing / Linting ─────────────────────────────
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+htmlcov/
+.coverage
+coverage.xml
+
+# ── IDE ───────────────────────────────────────────
+.idea/
+.vscode/
+*.suo
+*.user
+*.iml
+
+# ── OS ────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
