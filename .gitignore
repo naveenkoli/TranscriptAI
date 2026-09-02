@@ -16,19 +16,41 @@ ENV/
 .env
 .env.local
 .env.*.local
-# Keep the example template
 !.env.example
+
+# ── Large Model Binaries & Folders ─────────────────
+models/
+Mistral7b/
+qwen14b/
+*.gguf
+*.bin
+*.pt
+*.safetensors
+*.onnx
+*.pth
+*.h5
+*.ckpt
 
 # ── Database ──────────────────────────────────────
 *.db
 *.sqlite
 *.sqlite3
+transcriptai.db
 
-# ── Runtime directories ───────────────────────────
+# ── Runtime & Output Directories ──────────────────
 uploads/
 exports/
 logs/
-models/
+scratch/
+
+# ── Internal Dev Docs & Test Scripts ──────────────
+LIBRARIES_MODELS_ALGORITHMS.md
+NLP_PIPELINE_ARCHITECTURE.md
+SALES_INTELLIGENCE.md
+SALES_INTELLIGENCE_PLAN.md
+SUMMARIZATION_SENTIMENT_GUIDE*
+SUMMARIZATION_SENTIMENT_and_*
+test_ws.py
 
 # ── Build / Dist ──────────────────────────────────
 *.egg-info/
@@ -45,9 +67,11 @@ htmlcov/
 .coverage
 coverage.xml
 
-# ── IDE ───────────────────────────────────────────
+# ── IDE & Agent Caches ────────────────────────────
 .idea/
 .vscode/
+.claude/
+.agents/
 *.suo
 *.user
 *.iml

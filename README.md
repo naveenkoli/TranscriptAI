@@ -1,199 +1,268 @@
-# 🎙️ TranscriptAI
+# 🎙️ TranscriptAI — Multi-Agent Speech & Sales Intelligence System
 
 <div align="center">
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-0.115-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Whisper](https://img.shields.io/badge/Faster--Whisper-1.1.1-FF6F00?style=for-the-badge&logo=openai&logoColor=white)
+![LLM](https://img.shields.io/badge/GGUF-Mistral%20%7C%20Qwen-673AB7?style=for-the-badge)
 ![SQLite](https://img.shields.io/badge/SQLite-aiosqlite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
 ![License](https://img.shields.io/badge/License-MIT-green?style=for-the-badge)
 
-**A production-grade, multi-agent Audio-to-Text transcription system powered by Faster-Whisper.**  
-Supports file uploads, microphone recording, and real-time live transcription via WebSockets —  
-all running locally on CPU with no GPU required.
+**A production-grade, multi-agent Audio-to-Text transcription, speaker diarization, sentiment analysis, CRM lead intelligence, and sales automation platform.**  
+Runs 100% locally on CPU with zero mandatory external API dependencies, featuring live WebSocket streaming, local LLM reasoning (Mistral 7B / Qwen 14B), and automated email response workflows.
 
-[Features](#-features) • [Tech Stack](#-tech-stack) • [Architecture](#-architecture) • [Setup](#-setup) • [Usage](#-usage) • [API](#-api-reference)
+[Features](#-features) • [How to Use](#-how-to-use-step-by-step-guide) • [Architecture](#-architecture) • [Production Use Cases](#-production-use-cases) • [Quickstart & Launcher](#-quickstart--one-click-launch) • [Model Setup Guide](#-model-setup--download-guide) • [Pushing to GitHub](#-pushing-to-github) • [API Reference](#-api-reference)
 
 </div>
 
 ---
 
-## ✨ Features
+## ✨ Overview & What It Is
 
-### 🔴 Live Transcription (Real-Time)
-- **Two-tier model strategy** for speed + quality on CPU:
-  - `tiny` model (~39 MB) during recording — results appear in **< 1 second per chunk**
-  - `distil-large-v3` model after stop — **full high-quality final transcript** from complete audio
-- WebSocket-based streaming with chunked audio pipeline
-- Live waveform visualizer while recording
-- "Finalizing..." state shows high-quality result after session ends
+**TranscriptAI** is an enterprise-ready, agentic AI platform designed to transform raw audio (sales calls, customer service recordings, board meetings, live dictations) into actionable structured intelligence and CRM insight. 
 
-### 🎤 Microphone Recording
-- Record directly from browser microphone
-- Automatic WebM → WAV conversion via FFmpeg
-- Full pipeline: Ingestion → Preprocessing → Transcription → Validation → Storage
+Unlike basic speech-to-text tools, TranscriptAI coordinates a **10-agent pipeline** that handles speech recognition, speaker separation (diarization), text cleanup, sentiment detection, executive summarization, sales framework scoring (**BAPO, BANT, MEDDPICC**), lead contact management, and automated email follow-up generation.
 
-### 📁 File Upload Transcription
-- Supports **MP3, WAV, M4A, AAC, FLAC, OGG, WMA, OPUS**
-- Drag-and-drop upload interface
-- Real-time pipeline progress tracking via WebSocket
-
-### 🤖 Multi-Agent Pipeline
-- **IngestionAgent** — file validation, format detection
-- **PreprocessorAgent** — noise reduction, silence removal, audio normalization, resampling
-- **TranscriptionAgent** — Faster-Whisper inference with configurable beam size and language
-- **ValidationAgent** — confidence scoring, segment quality checks, repetition detection
-- **StorageAgent** — SQLite persistence + JSON export
-
-### 📊 History & Export
-- View all past transcriptions with confidence scores
-- Download as **TXT**, **SRT** (subtitles), or **JSON**
-- Per-segment timestamps and confidence displayed
-
-### ⚙️ Additional
-- Multi-language support (English, Spanish, French, German, Hindi, Arabic, Chinese, Japanese, and more)
-- Auto-language detection
-- Dark mode UI with smooth animations
-- Fully local — **no API keys, no cloud, no data leaves your machine**
+It is engineered specifically for **CPU efficiency** using INT8 quantization and CTranslate2, delivering low-latency real-time live transcription and deep offline LLM analytics without requiring expensive GPU infrastructure.
 
 ---
 
-## 🛠️ Tech Stack
+## 📖 How to Use (Step-by-Step Guide)
 
-### Backend
-| Technology | Version | Purpose |
-|---|---|---|
-| **Python** | 3.11+ | Core runtime |
-| **FastAPI** | 0.115.6 | REST API + WebSocket server |
-| **Uvicorn** | 0.34.0 | ASGI server with hot reload |
-| **Faster-Whisper** | 1.1.1 | CTranslate2-optimized Whisper inference |
-| **CTranslate2** | 4.7.1 | INT8 quantized model execution |
-| **aiosqlite** | 0.20.0 | Async SQLite database |
-| **Librosa** | 0.10.2 | Audio loading and resampling |
-| **NoiseReduce** | 3.0.3 | Spectral noise reduction |
-| **SciPy** | 1.14.1 | Audio signal processing |
-| **Pydantic** | 2.10.3 | Data validation and settings |
-| **Loguru** | 0.7.3 | Structured logging |
-| **python-dotenv** | 1.0.1 | Environment configuration |
+TranscriptAI provides an intuitive, modern web interface with specialized workspaces:
 
-### Frontend
-| Technology | Purpose |
-|---|---|
-| **Vanilla HTML/CSS/JS** | Zero-dependency frontend |
-| **WebSocket API** | Real-time live transcription streaming |
-| **MediaRecorder API** | Browser-native audio capture |
-| **Web Audio API** | Live waveform visualization |
-| **DM Sans** (Google Fonts) | Modern typography |
+### 1. 📁 Upload File Workspace
+- Drag-and-drop audio or video files into the upload zone (supports `MP3, WAV, M4A, AAC, FLAC, OGG, WMA, OPUS, MP4, MOV, MKV, WEBM, AVI`).
+- **Live Pipeline Tracker**: Watch real-time progress across all 9 processing stages:
+  `Ingestion` ➔ `Preprocessing` ➔ `Transcription` ➔ `Validation` ➔ `Refinement` ➔ `Summary` ➔ `Sentiment` ➔ `Speakers` ➔ `Storage`.
+- Once completed, view full transcripts with timestamps, confidence scores, speaker turns, and executive key points.
 
-### External Dependencies
-| Tool | Purpose |
-|---|---|
-| **FFmpeg** | Audio format conversion (WebM → WAV) |
-| **Faster-Whisper Models** | Auto-downloaded from HuggingFace Hub |
+### 2. 🎤 Microphone Recording Workspace
+- Click **Start Recording** to capture audio directly from your browser microphone.
+- Visual feedback via live Web Audio API visualizers.
+- Stop recording to send the WebM audio automatically through the multi-agent pipeline.
+
+### 3. 🔴 Live Real-Time Streaming Workspace
+- Click the **Live** tab for instantaneous real-time dictation.
+- **Two-tier speed strategy**:
+  - `tiny` model (~39 MB) displays transcribed speech chunks on-screen in **< 0.8 seconds**.
+  - `distil-large-v3` model (~750 MB) automatically re-transcribes the complete session when stopped for maximum final accuracy.
+
+### 4. 📜 History & Export Workspace
+- View all past transcripts with filtering, confidence scores, and sentiment badges (`Neutral`, `Positive`, `Negative`).
+- Download transcripts in **TXT**, **SRT** (subtitles with exact timestamps), or **JSON** format.
+- Click **View** to inspect full speaker turns, sales metrics, and AI summaries.
+
+### 5. 👥 Contacts & CRM Management Workspace
+- Manage company lead databases with metrics (**Total Contacts**, **New Leads**, **Existing Clients**).
+- Import lead contact lists directly from CSV or Excel files.
+- Filter contacts by Sales Representative, Opportunity Stage, or Account Type.
+- View caller history and call records linked directly to individual contacts.
+
+### 6. 📊 Analytics & Sales Intelligence Workspace
+- Inspect call sentiment trends, speaker talk-time ratios, customer objection distribution, and framework scores (**BANT / MEDDPICC / BAPO**).
+
+### 7. 📬 Inbox & Automated Follow-ups Workspace
+- Review auto-generated customer email follow-up drafts created by the `CustomerReplyAgent`.
+- Connect Microsoft Graph API (Office 365) to monitor incoming customer replies and dispatch automated follow-ups.
+
+---
+
+## 🚀 Features
+
+### 🔴 Live WebSocket Transcription (Real-Time)
+- **Two-tier model strategy** for instantaneous feedback + ultimate accuracy on CPU:
+  - `tiny` model (~39 MB): Provides real-time preview results in **< 0.8 seconds per chunk** while recording.
+  - `distil-large-v3` model (~750 MB): Runs a final burst re-transcription upon stopping for maximum accuracy.
+- Browser-native live waveform visualization.
+
+### 🎤 Microphone Recording & File Upload
+- Supports all major audio/video formats: **MP3, WAV, M4A, AAC, FLAC, OGG, WMA, OPUS, MP4, MOV, MKV, WEBM, AVI**.
+- Drag-and-drop file upload interface with progress tracking.
+- Automated WebM to WAV normalization via FFmpeg.
+
+### 👥 Speaker Diarization & Sentiment Tracking
+- Integrates `pyannote.audio` to distinguish speaker turns ("Speaker 0", "Speaker 1").
+- Identifies emotional tone and sentiment shifts across transcript segments (Positive, Neutral, Negative, Escalation risks).
+
+### 🤖 Local LLM Reasoning & Refinement
+- High-performance GGUF LLM execution using `llama-cpp-python`:
+  - **Mistral-7B-Instruct-v0.3 Q4_K_M** (Fast & balanced)
+  - **Qwen2.5-14B-Instruct Q4_K_M** (High precision)
+- **Automatic Fallback Chain**: Local GGUF LLM → OpenAI GPT-4o-mini API → Local HuggingFace BART/T5 models.
+- Contextual grammar synthesis and punctuation correction.
+
+### 💼 Sales Intelligence & Auto-Reply
+- Automatically extracts sales methodology frameworks: **BANT** (Budget, Authority, Need, Timeline), **MEDDPICC**, and **BAPO**.
+- Detects customer pain points, budget constraints, decision criteria, and competitor mentions.
+- Generates professional customer reply drafts and integrates with Microsoft Graph API (Office 365) for background email monitoring and auto-sending.
 
 ---
 
 ## 🏗️ Architecture
 
-```
-TranscriptAI/
-├── main.py                     # FastAPI app entry point, lifespan, CORS
-├── config/
-│   └── settings.py             # Pydantic settings (reads .env)
-├── app/
-│   ├── agents/
-│   │   ├── base_agent.py       # BaseAgent with retry logic & status logging
-│   │   ├── orchestrator.py     # Pipeline coordinator (runs agents sequentially)
-│   │   ├── ingestion_agent.py  # File ingestion & validation
-│   │   ├── preprocessor_agent.py  # Noise reduction, resampling, normalization
-│   │   ├── transcription_agent.py # Faster-Whisper inference (two model tiers)
-│   │   ├── validation_agent.py    # Quality gating (confidence, segments)
-│   │   └── storage_agent.py       # SQLite + JSON export
-│   ├── api/
-│   │   └── routes.py           # REST + WebSocket endpoints
-│   ├── core/
-│   │   └── models.py           # Pydantic models (PipelineState, TranscriptionResult)
-│   ├── db/
-│   │   └── database.py         # Async SQLite manager
-│   ├── static/
-│   │   ├── css/style.css       # Dark theme, animations, responsive layout
-│   │   └── js/app.js           # Frontend logic, WebSocket handling
-│   └── templates/
-│       └── index.html          # Jinja2 HTML template
-├── requirements.txt
-├── .env.example
-└── transcriptai.db             # Auto-created SQLite database
-```
-
-### Multi-Agent Pipeline Flow
+TranscriptAI operates via an **Agentic Orchestrator** that coordinates 10 autonomous, single-responsibility agents:
 
 ```
-Audio Input (file / mic / live stream)
-        │
-        ▼
-┌─────────────────┐
-│  IngestionAgent │  ← Validates format, reads metadata
-└────────┬────────┘
-         │
-         ▼
-┌──────────────────────┐
-│  PreprocessorAgent   │  ← Resample → Noise reduce → Remove silence → Normalize
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│  TranscriptionAgent  │  ← Faster-Whisper (INT8) with VAD filter
-└──────────┬───────────┘         Live: tiny model  |  Final/Upload: distil-large-v3
-           │
-           ▼
-┌──────────────────────┐
-│  ValidationAgent     │  ← Confidence check, segment integrity, repetition detection
-└──────────┬───────────┘
-           │
-           ▼
-┌──────────────────────┐
-│  StorageAgent        │  ← SQLite + JSON export
-└──────────────────────┘
-```
-
-### Live Transcription WebSocket Protocol
-
-```
-Browser ──────────────────────────────────────────► Server
-  │  [binary] WebM/Opus audio chunk (every ~3s)       │
-  │  [text]   {"type": "stop"}  ← when user stops      │
-  │                                                     │
-  ◄──────────────────────────────────────────────────── │
-  │  {"type": "ready"}           ← model loaded         │
-  │  {"type": "transcript", "text": "...", "quality": "live"}
-  │  {"type": "processing", "message": "..."}           │
-  │  {"type": "final", "text": "...", "segments": [...]}│
-  │  {"type": "silence"}                                │
-  │  {"type": "error", "message": "..."}                │
+                          ┌──────────────────────────┐
+                          │   Audio Input (File/Mic) │
+                          └─────────────┬────────────┘
+                                        │
+                                        ▼
+┌──────────────────────┐      ┌──────────────────┐
+│    Email Monitor     ├─────►│  IngestionAgent  │  ← Format detection & metadata validation
+└──────────────────────┘      └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │ PreprocessorAgent│  ← Noise reduction, silence removal, resampling
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │TranscriptionAgent│  ← Faster-Whisper INT8 (tiny / distil-large-v3)
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │ DiarizationAgent │  ← Speaker identification (pyannote)
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │ RefinementAgent  │  ← Grammar correction (GGUF / GPT / T5)
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │  SentimentAgent  │  ← Tone & emotion analysis
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │   SummaryAgent   │  ← Key takeaways & action items
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │ SalesIntel Agent │  ← BANT / MEDDPICC / BAPO scoring
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │ AutoReply Agent  │  ← Response drafting & email dispatch
+                              └─────────┬────────┘
+                                        │
+                                        ▼
+                              ┌──────────────────┐
+                              │   StorageAgent   │  ← SQLite database + JSON export
+                              └──────────────────┘
 ```
 
 ---
 
-## ⚡ Performance (CPU-Only, Intel i5)
+## 🏢 Production Use Cases
 
-| Mode | Model | Latency | Accuracy |
-|---|---|---|---|
-| Live (per chunk) | `tiny` (INT8) | **~0.3–0.8s** | Good (preview) |
-| Final burst | `distil-large-v3` (INT8) | ~5–15s/min audio | **Excellent** |
-| File upload | `distil-large-v3` (INT8) | ~20–30s/min audio | **Excellent** |
+1. **Sales Call Intelligence & Deal Qualification**
+   - Automatically analyze sales calls to verify if account executives covered budget, decision makers, and timelines (BANT / MEDDPICC).
+   - Detect customer objections early and auto-generate personalized follow-up emails with quote attachments.
 
-> All models use `compute_type=int8` and `cpu_threads=os.cpu_count()` for maximum CPU utilization.
+2. **CRM Lead Auto-Discovery & Pipeline Management**
+   - Extract contact phone numbers, caller names, and company names directly from audio recordings.
+   - Categorize contacts automatically into **New Leads** vs. **Existing Clients** and track deal progress across sales reps.
+
+3. **Call Center Quality Assurance & Escalation Detection**
+   - Transcribe customer service interactions with speaker diarization.
+   - Flag dissatisfied customers based on sentiment shifts for immediate managerial review.
+
+4. **Executive Meeting Summarization & Action Item Tracking**
+   - Convert 1-hour board meetings or standups into structured Markdown summaries with clear action items and owner assignments.
+
+5. **Local Medical & Legal Dictation**
+   - Process confidential audio locally without transmitting sensitive patient or client data to external cloud providers.
 
 ---
 
-## 🚀 Setup
+## 🛠️ Tech Stack & Models
+
+### Backend & Core
+- **Framework**: FastAPI (Python 3.11+), Uvicorn, AsyncIO
+- **Speech Engine**: Faster-Whisper (CTranslate2 INT8 quantization)
+- **Local LLM Engine**: `llama-cpp-python` (GGUF quantization)
+- **NLP Models**: Hugging Face Transformers (BART, T5, Pyannote)
+- **Database**: Async SQLite (`aiosqlite`)
+- **Signal Processing**: Librosa, SciPy, NoiseReduce, PyDub, FFmpeg
+
+### Frontend
+- **Interface**: Modern Dark-themed Vanilla HTML5 / CSS3 / JavaScript
+- **Streaming**: WebSockets API for real-time audio chunk processing
+- **Audio Capture**: Browser MediaRecorder API & Web Audio API visualizers
+
+---
+
+## 📦 Model Setup & Download Guide
+
+To keep the GitHub repository lightweight, **no binary model files are committed to Git**. Large model files and model output folders are strictly ignored in `.gitignore`.
+
+### Automatic Model Downloads (Zero Configuration)
+When you start TranscriptAI for the first time:
+- **Faster-Whisper Models** (`distil-large-v3`, `tiny`) automatically download from Hugging Face Hub on first use.
+- **Local BART & T5 models** download automatically on demand if GGUF models are not installed.
+
+### Optional: Pre-downloading Local GGUF LLM Models
+For offline, high-precision summarization and sales analysis using **Mistral 7B** or **Qwen 2.5 14B**:
+
+#### Windows (One-Click Helper)
+Double-click `download_models.bat` in the project root folder.
+
+#### Command Line (Cross-Platform)
+```bash
+# Activate virtual environment
+source .venv/bin/activate  # Linux/macOS
+.venv\Scripts\activate     # Windows
+
+# Launch Interactive Downloader
+python scripts/download_models.py
+```
+
+**Supported Local GGUF Models:**
+- `Mistral-7B-Instruct-v0.3-Q4_K_M.gguf` (~4.4 GB) — *Recommended for 8GB–16GB RAM*
+- `Qwen2.5-14B-Instruct-Q4_K_M` (~9.0 GB split files) — *Recommended for >16GB RAM*
+
+Place GGUF models in either `./models/Mistral7b/` or `./models/qwen14b/`. The system automatically detects and selects the best available model.
+
+---
+
+## ⚡ Quickstart & One-Click Launch
 
 ### Prerequisites
-- Python 3.11+
-- [FFmpeg](https://ffmpeg.org/download.html) installed and added to PATH
-- ~3 GB disk space for models (auto-downloaded)
+1. **Python 3.11+** installed and added to PATH.
+2. **FFmpeg** installed and added to PATH.
+   - Windows installation: `winget install Gyan.FFmpeg`
+   - Linux: `sudo apt install ffmpeg`
+   - macOS: `brew install ffmpeg`
 
-### Installation
+---
+
+### Option A: Windows Batch Launcher (Recommended)
+- **File Explorer**: Double-click **`run.bat`**
+- **PowerShell**: Run **`.\run.bat`**
+- **Command Prompt (CMD)**: Run **`run.bat`**
+
+*(Note: Do NOT run `python run.bat` — `.bat` files are Windows batch scripts, not Python scripts!)*
+
+`run.bat` automatically:
+- Checks your Python environment.
+- Creates `.venv` if missing.
+- Installs dependencies from `requirements.txt`.
+- Prepares default `.env` configuration.
+- Creates required folders (`uploads`, `exports`, `logs`, `models`).
+- Starts the FastAPI application at **http://localhost:8004**.
+
+---
+
+### Option B: Manual CLI Setup
 
 ```bash
 # 1. Clone the repository
@@ -203,110 +272,166 @@ cd TranscriptAI
 # 2. Create virtual environment
 python -m venv .venv
 
-# Windows
+# Activate virtual environment
+# Windows:
 .venv\Scripts\activate
-
-# macOS / Linux
+# Linux/macOS:
 source .venv/bin/activate
 
 # 3. Install dependencies
 pip install -r requirements.txt
 
-# 4. Configure environment
+# 4. Copy environment configuration template
 cp .env.example .env
-# Edit .env if needed (default settings work out of the box)
 
-# 5. Run the server
+# 5. Start application
 python main.py
 ```
 
-Open **http://localhost:8004** in your browser.
-
-> **First run**: Models download automatically from HuggingFace (~750 MB for distil-large-v3, ~75 MB for tiny). Subsequent starts use the cached models.
-
-### FFmpeg Setup (Windows)
-
-```powershell
-# Option A: winget
-winget install Gyan.FFmpeg
-
-# Option B: manual
-# Download from https://ffmpeg.org/download.html
-# Extract to C:\ffmpeg\
-# Add C:\ffmpeg\bin to System PATH
-```
+Navigate to **http://localhost:8004** in your browser.
 
 ---
 
-## 🎛️ Configuration
+## 🐙 Pushing to GitHub
 
-All settings are in `.env`:
+Follow these simple steps to push TranscriptAI to your GitHub repository:
+
+```bash
+# 1. Check git status to ensure model files are safely ignored
+git status
+
+# 2. Add all project files
+git add .
+
+# 3. Commit your changes
+git commit -m "Initial commit: TranscriptAI Multi-Agent Speech & Sales Intelligence System"
+
+# 4. Add your GitHub remote repository (replace with your repository URL)
+git remote add origin https://github.com/YOUR_USERNAME/TranscriptAI.git
+
+# 5. Push to GitHub
+git branch -M main
+git push -u origin main
+```
+
+> **Note**: Heavy model files (`*.gguf`, `models/`, `Mistral7b/`, `qwen14b/`), databases (`*.db`), `.env` secrets, and runtime uploads are automatically ignored by [.gitignore](.gitignore) and will not be uploaded.
+
+---
+
+## 🎛️ Configuration Reference
+
+All settings can be customized in `.env`:
 
 ```env
-# App
+# Application Settings
 APP_NAME=TranscriptAI
 APP_VERSION=1.0.0
-API_PORT=8004
+DEBUG=True
+HOST=0.0.0.0
+PORT=8004
 
-# Whisper Model
-WHISPER_MODEL_SIZE=distil-large-v3   # or: tiny, base, small, medium, large-v3
-WHISPER_DEVICE=cpu
-WHISPER_COMPUTE_TYPE=int8
-WHISPER_LANGUAGE=en                  # or: auto (for auto-detection)
-WHISPER_BEAM_SIZE=5
+# HuggingFace Token (Optional — required for pyannote speaker diarization)
+HF_TOKEN=hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxx
 
-# Validation
-MIN_CONFIDENCE_SCORE=0.7             # Hard-fail only below 0.4; 0.4-0.7 is a warning
-MAX_RETRY_ATTEMPTS=3
+# OpenAI API Key (Optional — fallback if GGUF model is not loaded)
+OPENAI_API_KEY=sk-proj-xxxxxxxxxxxxxxxxxxxx
 
-# Upload
-MAX_UPLOAD_SIZE_MB=500
+# Speech Recognition Settings
+WHISPER_MODEL_SIZE=distil-large-v3    # Options: tiny, base, small, medium, distil-large-v3, large-v3
+WHISPER_DEVICE=cpu                   # Options: cpu, cuda
+WHISPER_COMPUTE_TYPE=int8            # Options: int8, float16, float32
+WHISPER_LANGUAGE=en                  # Options: en, auto
+
+# Audio Preprocessing
+NOISE_REDUCTION_STRENGTH=0.75
+SILENCE_THRESHOLD_DB=-40
+MAX_UPLOAD_SIZE_MB=2000
+
+# Microsoft Graph API (Optional — for background email monitoring & auto-send)
+GRAPH_CLIENT_ID=
+GRAPH_CLIENT_SECRET=
+GRAPH_TENANT_ID=
+GRAPH_USER_EMAIL=
 ```
 
 ---
 
 ## 📡 API Reference
 
-### REST Endpoints
+### REST API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
-| `POST` | `/api/transcribe/upload` | Upload audio file for transcription |
-| `POST` | `/api/transcribe/microphone` | Transcribe microphone WebM recording |
-| `GET` | `/api/transcriptions` | List all transcriptions |
-| `GET` | `/api/transcriptions/{id}` | Get transcription with segments |
-| `DELETE` | `/api/transcriptions/{id}` | Delete a transcription |
-| `GET` | `/api/transcriptions/{id}/download?format=txt\|srt\|json` | Download transcript |
-| `GET` | `/api/job/{job_id}` | Get pipeline job status |
-| `GET` | `/api/formats` | List supported audio formats |
+| `GET` | `/` | Web UI Dashboard |
+| `GET` | `/health` | System health check |
+| `POST` | `/api/transcribe/upload` | Upload audio/video file for full pipeline processing |
+| `POST` | `/api/transcribe/microphone` | Transcribe recorded microphone WebM audio |
+| `GET` | `/api/transcriptions` | Fetch transcription history |
+| `GET` | `/api/transcriptions/{id}` | Get transcription details, segments, speaker turns & sales metrics |
+| `DELETE` | `/api/transcriptions/{id}` | Delete a transcription entry |
+| `GET` | `/api/transcriptions/{id}/download?format=txt\|srt\|json` | Download transcript in TXT, SRT, or JSON format |
+| `GET` | `/api/job/{job_id}` | Get real-time status of an ongoing multi-agent job |
 
 ### WebSocket Endpoints
 
 | Endpoint | Description |
 |---|---|
-| `WS /api/ws/live-transcribe` | Real-time live transcription stream |
-| `WS /api/ws/{job_id}` | Pipeline progress updates |
+| `WS /api/ws/live-transcribe` | Real-time audio chunk streaming & instant transcription |
+| `WS /api/ws/{job_id}` | Live progress updates for async multi-agent jobs |
 
 ---
 
-## 🗺️ Roadmap
+## 📁 Repository Directory Structure
 
-- [ ] Speaker diarization (who said what)
-- [ ] Batch file processing
-- [ ] REST API authentication
-- [ ] Docker containerization
-- [ ] GPU (CUDA) support
-- [ ] Export to Word/PDF
-- [ ] Webhook notifications on completion
+```
+TranscriptAI/
+├── run.bat                     # Windows one-click application launcher
+├── download_models.bat         # Windows launcher for GGUF model downloader
+├── main.py                     # FastAPI application entry point & lifecycle
+├── requirements.txt            # Python dependencies
+├── .env.example                # Environment variables template
+├── .gitignore                  # Exclusion rules for models, databases & uploads
+│
+├── app/
+│   ├── agents/                 # Multi-Agent implementation modules
+│   │   ├── base_agent.py       # Base agent class with retry & logging
+│   │   ├── orchestrator.py     # Master agent pipeline workflow coordinator
+│   │   ├── ingestion_agent.py  # File validation & metadata extraction
+│   │   ├── preprocessor_agent.py # Noise reduction & normalization
+│   │   ├── transcription_agent.py # Faster-Whisper speech-to-text engine
+│   │   ├── diarization_agent.py # Speaker turn separation (pyannote)
+│   │   ├── refinement_agent.py # Contextual grammar cleanup
+│   │   ├── sentiment_agent.py  # Sentiment & emotional tone analysis
+│   │   ├── summary_agent.py    # Executive summary & key takeaway generator
+│   │   ├── sales_intelligence_agent.py # BANT / MEDDPICC / BAPO analysis
+│   │   ├── customer_reply_agent.py # Response drafting agent
+│   │   ├── email_monitor.py    # Background email sync service
+│   │   └── gguf_loader.py      # Unified local GGUF model loader singleton
+│   │
+│   ├── api/
+│   │   └── routes.py           # REST endpoints & WebSocket handlers
+│   ├── core/
+│   │   └── models.py           # Pydantic data schemas & state models
+│   ├── db/
+│   │   └── database.py         # Async SQLite manager
+│   ├── static/                 # Frontend CSS and JavaScript
+│   └── templates/              # Jinja2 HTML templates
+│
+├── config/
+│   └── settings.py             # Application settings & environment loader
+│
+└── scripts/
+    └── download_models.py      # Interactive model downloading CLI script
+```
 
 ---
 
 ## 📄 License
 
-MIT License — see [LICENSE](LICENSE) for details.
+Distributed under the **MIT License**. See `LICENSE` for details.
 
 ---
 
 <div align="center">
-Built with ❤️ using FastAPI + Faster-Whisper
+Built with ❤️ for High-Performance CPU-Optimized Speech & Sales Intelligence.
 </div>

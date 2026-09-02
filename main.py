@@ -1,9 +1,19 @@
 """TranscriptAI — Main FastAPI Application."""
 
 import sys
+import io
+import os
 import asyncio
 from pathlib import Path
 from contextlib import asynccontextmanager
+
+# ── Force UTF-8 everywhere on Windows ──────────────────────────────────────
+# Prevents 'charmap' codec errors when GGUF/GPT output contains Unicode chars
+os.environ.setdefault("PYTHONUTF8", "1")
+if sys.stdout and hasattr(sys.stdout, "buffer"):
+    sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding="utf-8", errors="replace")
+if sys.stderr and hasattr(sys.stderr, "buffer"):
+    sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding="utf-8", errors="replace")
 
 # Must be set before any event loop is created.
 # Windows SelectorEventLoop (default + reload mode) raises NotImplementedError
@@ -23,6 +33,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from config.settings import settings
 from app.api.routes import router as api_router
 from app.db.database import db_manager
+from app.services.email_monitor import email_monitor
 
 
 # Configure logging
@@ -45,8 +56,10 @@ async def lifespan(app: FastAPI):
     Path("exports").mkdir(exist_ok=True)
     Path("logs").mkdir(exist_ok=True)
     await db_manager.initialize()
+    email_monitor.start()
     logger.info("All systems ready")
     yield
+    email_monitor.stop()
     logger.info("Shutting down TranscriptAI")
 
 

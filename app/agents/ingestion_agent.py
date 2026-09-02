@@ -11,6 +11,7 @@ from loguru import logger
 
 from app.agents.base_agent import BaseAgent
 from app.core.models import AgentStatus, AudioFormat
+from app.core.video_utils import extract_audio_from_video, is_video_file
 from config.settings import settings
 
 
@@ -47,7 +48,6 @@ class IngestionAgent(BaseAgent):
         filename = input_data.get("filename", "recording.wav")
 
         if audio_bytes:
-            # Save microphone recording
             file_path = self.upload_dir / filename
             with open(file_path, "wb") as f:
                 f.write(audio_bytes)
@@ -57,22 +57,42 @@ class IngestionAgent(BaseAgent):
             raise FileNotFoundError(f"Audio file not found: {file_path}")
 
         file_path = Path(file_path)
+        original_filename = filename
+        original_format = file_path.suffix.lower().lstrip(".")
 
-        # Validate format
-        ext = file_path.suffix.lower().lstrip(".")
-        if ext not in settings.supported_formats_list:
+        # Validate format — accept both audio and video extensions
+        if original_format not in settings.all_supported_formats_list:
             raise ValueError(
-                f"Unsupported format: .{ext}. "
-                f"Supported: {', '.join(settings.supported_formats_list)}"
+                f"Unsupported format: .{original_format}. "
+                f"Supported: {', '.join(settings.all_supported_formats_list)}"
             )
 
-        # Get file info
+        # Size check before any expensive work
         file_size_mb = file_path.stat().st_size / (1024 * 1024)
         if file_size_mb > settings.max_upload_size_mb:
             raise ValueError(
                 f"File too large: {file_size_mb:.1f}MB "
                 f"(max: {settings.max_upload_size_mb}MB)"
             )
+
+        # If it's a video file, extract the audio track first
+        source_video_path: str | None = None
+        if is_video_file(file_path):
+            self._log(
+                AgentStatus.RUNNING,
+                f"Video file detected ({original_format}), extracting audio track..."
+            )
+            extracted_wav = extract_audio_from_video(
+                file_path,
+                output_dir=self.upload_dir / "extracted",
+            )
+            source_video_path = str(file_path)
+            file_path = extracted_wav
+            # Keep the original meeting name but switch extension to .wav
+            filename = f"{Path(original_filename).stem}.wav"
+            self._log(AgentStatus.RUNNING, f"Audio extracted: {extracted_wav.name}")
+
+        ext = file_path.suffix.lower().lstrip(".")
 
         # Try to read audio metadata
         duration = 0.0
@@ -84,14 +104,15 @@ class IngestionAgent(BaseAgent):
             sample_rate = info.samplerate
             channels = info.channels
         except Exception:
-            # For formats soundfile can't read directly (mp3 etc),
-            # duration will be determined during preprocessing
             self._log(AgentStatus.RUNNING,
                       f"Will determine metadata during preprocessing for .{ext}")
 
         result = {
             "file_path": str(file_path),
             "filename": filename,
+            "original_filename": original_filename,
+            "original_format": original_format,
+            "source_video_path": source_video_path,
             "format": ext,
             "file_size_mb": round(file_size_mb, 2),
             "duration": duration,
@@ -100,5 +121,5 @@ class IngestionAgent(BaseAgent):
         }
 
         self._log(AgentStatus.RUNNING,
-                  f"Ingested: {filename} ({ext}, {file_size_mb:.1f}MB)")
+                  f"Ingested: {original_filename} ({original_format}, {file_size_mb:.1f}MB)")
         return result

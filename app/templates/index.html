@@ -4,11 +4,49 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{{ app_name }} — Audio to Text AI</title>
-    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/style.css?v=12">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎙</text></svg>">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.2/Sortable.min.js"></script>
 </head>
 <body>
-    <div class="app-container">
+
+    <!-- ── Login Overlay ─────────────────────────────────────────────────── -->
+    <div id="login-overlay" class="login-overlay" style="display:none;">
+        <div class="login-card">
+            <div class="login-logo">
+                <div class="logo-icon" style="width:44px;height:44px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" width="24" height="24">
+                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/>
+                        <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+                        <line x1="12" y1="19" x2="12" y2="23"/>
+                        <line x1="8" y1="23" x2="16" y2="23"/>
+                    </svg>
+                </div>
+                <div>
+                    <div class="login-app-name">Transcript<span>AI</span></div>
+                    <div class="login-app-sub">Blue Chip Informatics</div>
+                </div>
+            </div>
+            <h2 class="login-title">Sign in to continue</h2>
+            <div id="login-error" class="login-error" style="display:none;"></div>
+            <div class="login-field">
+                <label>Email</label>
+                <input type="email" id="login-email" placeholder="you@bcinformatics.com"
+                       onkeydown="if(event.key==='Enter') handleLogin()">
+            </div>
+            <div class="login-field">
+                <label>Password</label>
+                <input type="password" id="login-password" placeholder="••••••••"
+                       onkeydown="if(event.key==='Enter') handleLogin()">
+            </div>
+            <button id="login-btn" class="login-btn" onclick="handleLogin()">Sign In</button>
+            <p class="login-hint">Contact your administrator to create an account.</p>
+        </div>
+    </div>
+
+    <div id="app-content" class="app-container">
 
         <!-- Header -->
         <header class="header">
@@ -24,31 +62,64 @@
                     </div>
                     <h1>Transcript<span>AI</span></h1>
                 </div>
+            <div class="header-right">
                 <div class="header-meta">
                     v{{ version }} &middot; Faster-Whisper {{ model_name }}
                 </div>
+                <div class="user-badge" id="user-badge" style="display:none;">
+                    <div class="user-avatar" id="user-avatar">A</div>
+                    <div class="user-info">
+                        <span class="user-name" id="user-name">User</span>
+                        <span class="user-role-tag" id="user-role">Rep</span>
+                    </div>
+                    <button class="logout-btn" onclick="handleLogout()" title="Sign out">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                            <path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                    </button>
+                </div>
+                <!-- Notification Bell -->
+                <div class="notif-bell-wrap" id="notif-bell-wrap">
+                    <button class="notif-bell-btn" onclick="toggleNotifPanel()" title="Notifications">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                            <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 01-3.46 0"/>
+                        </svg>
+                        <span class="notif-badge" id="notif-badge" style="display:none;">0</span>
+                    </button>
+                    <!-- Notification Dropdown -->
+                    <div class="notif-panel" id="notif-panel" style="display:none;">
+                        <div class="notif-panel-header">
+                            <span>Notifications</span>
+                            <button class="notif-mark-all" onclick="markAllNotifRead()">Mark all read</button>
+                        </div>
+                        <div class="notif-list" id="notif-list">
+                            <div class="notif-empty">No notifications</div>
+                        </div>
+                    </div>
+                </div>
+                <button id="theme-toggle" class="theme-toggle-btn" onclick="toggleTheme()" title="Toggle dark/light mode">
+                    <svg id="theme-icon-dark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                        <circle cx="12" cy="12" r="5"/>
+                        <line x1="12" y1="1" x2="12" y2="3"/>
+                        <line x1="12" y1="21" x2="12" y2="23"/>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
+                        <line x1="1" y1="12" x2="3" y2="12"/>
+                        <line x1="21" y1="12" x2="23" y2="12"/>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+                    </svg>
+                    <svg id="theme-icon-light" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18" style="display:none;">
+                        <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+                    </svg>
+                </button>
             </div>
+        </div>
         </header>
 
-        <!-- Language Selector -->
-        <div style="display:flex; align-items:center; gap:10px; margin-bottom:20px;">
-            <label for="language-select" style="font-size:13px; color:var(--text-secondary); font-weight:500;">Language:</label>
-            <select id="language-select" style="background:var(--bg-secondary); border:1px solid var(--border); color:var(--text-primary); padding:6px 12px; border-radius:var(--radius-xs); font-family:var(--font); font-size:13px;">
-                <option value="en">English</option>
-                <option value="es">Spanish</option>
-                <option value="fr">French</option>
-                <option value="de">German</option>
-                <option value="it">Italian</option>
-                <option value="pt">Portuguese</option>
-                <option value="zh">Chinese</option>
-                <option value="ja">Japanese</option>
-                <option value="ko">Korean</option>
-                <option value="hi">Hindi</option>
-                <option value="ar">Arabic</option>
-                <option value="ru">Russian</option>
-                <option value="auto">Auto-detect</option>
-            </select>
-        </div>
 
         <!-- Tabs -->
         <div class="tabs">
@@ -68,20 +139,45 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
                 History
             </button>
+            <button class="tab-btn" data-tab="analytics" onclick="loadAnalytics()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                Analytics
+            </button>
+            <button class="tab-btn" data-tab="bulk">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 15v4c0 1.1.9 2 2 2h14a2 2 0 002-2v-4M17 8l-5-5-5 5M12 3v12"/></svg>
+                Bulk Upload
+            </button>
+            <button class="tab-btn" data-tab="followups" onclick="loadFollowups()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+                Follow-ups
+            </button>
+            <button class="tab-btn" data-tab="pipeline" onclick="loadPipeline()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="5" height="18" rx="1"/><rect x="10" y="3" width="5" height="14" rx="1"/><rect x="17" y="3" width="5" height="10" rx="1"/></svg>
+                Pipeline
+            </button>
+            <button class="tab-btn" data-tab="inbox" onclick="loadInbox()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+                Inbox
+                <span class="tab-inbox-badge" id="tab-inbox-badge" style="display:none;">0</span>
+            </button>
+            <button class="tab-btn" data-tab="contacts" onclick="loadContacts()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+                Contacts
+            </button>
         </div>
 
         <!-- Upload Tab -->
         <div id="tab-upload" class="tab-content active">
             <div class="upload-zone" id="upload-zone">
-                <input type="file" id="file-input" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.wma,.opus">
+                <input type="file" id="file-input" accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.wma,.opus,.mp4,.mov,.mkv,.webm,.avi,.m4v">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
                     <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/>
                     <polyline points="17 8 12 3 7 8"/>
                     <line x1="12" y1="3" x2="12" y2="15"/>
                 </svg>
-                <h3>Drop your audio file here</h3>
+                <h3>Drop your audio or video file here</h3>
                 <p>or click to browse</p>
-                <div class="formats">MP3 &middot; WAV &middot; M4A &middot; AAC &middot; FLAC &middot; OGG &middot; WMA &middot; OPUS</div>
+                <div class="formats">MP3 &middot; WAV &middot; M4A &middot; AAC &middot; FLAC &middot; OGG &middot; WMA &middot; OPUS &middot; MP4 &middot; MOV &middot; MKV &middot; WEBM &middot; AVI</div>
             </div>
         </div>
 
@@ -160,6 +256,185 @@
             </div>
         </div>
 
+        <!-- Analytics Tab -->
+        <div id="tab-analytics" class="tab-content">
+            <div id="analytics-container">
+                <!-- Stat Cards -->
+                <div class="analytics-stats" id="analytics-stats">
+                    <div class="stat-card">
+                        <div class="stat-icon">📞</div>
+                        <div class="stat-value" id="stat-total">—</div>
+                        <div class="stat-label">Total Calls</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">🏆</div>
+                        <div class="stat-value" id="stat-winrate">—</div>
+                        <div class="stat-label">Win Rate</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">⏱</div>
+                        <div class="stat-value" id="stat-duration">—</div>
+                        <div class="stat-label">Avg Duration</div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">📅</div>
+                        <div class="stat-value" id="stat-week">—</div>
+                        <div class="stat-label">This Week</div>
+                    </div>
+                </div>
+
+                <!-- Charts Grid -->
+                <div class="analytics-grid">
+                    <div class="analytics-card" style="grid-column: span 2;">
+                        <div class="analytics-card-header">📊 Lead Stage Pipeline</div>
+                        <div class="chart-wrap"><canvas id="chart-stages"></canvas></div>
+                    </div>
+                    <div class="analytics-card">
+                        <div class="analytics-card-header">😐 Sentiment Distribution</div>
+                        <div class="chart-wrap chart-wrap-sm"><canvas id="chart-sentiment"></canvas></div>
+                    </div>
+                    <div class="analytics-card">
+                        <div class="analytics-card-header">🎯 Sales Intent</div>
+                        <div class="chart-wrap chart-wrap-sm"><canvas id="chart-intent"></canvas></div>
+                    </div>
+                    <div class="analytics-card" style="grid-column: span 2;">
+                        <div class="analytics-card-header">⚠ Top Objections</div>
+                        <div class="chart-wrap"><canvas id="chart-objections"></canvas></div>
+                    </div>
+                </div>
+
+                <div id="analytics-empty" style="display:none;">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                        <h3>No data yet</h3>
+                        <p>Process some sales calls to see analytics here.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bulk Upload Tab -->
+        <div id="tab-bulk" class="tab-content">
+            <div class="bulk-section">
+                <!-- Drop Zone -->
+                <div class="upload-zone bulk-dropzone" id="bulk-drop-zone" onclick="document.getElementById('bulk-file-input').click()">
+                    <input type="file" id="bulk-file-input" multiple
+                           accept=".mp3,.wav,.m4a,.aac,.flac,.ogg,.wma,.opus,.mp4,.mov,.mkv,.webm,.avi,.m4v"
+                           style="display:none;" onchange="initBulkQueue(this.files)">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M3 15v4c0 1.1.9 2 2 2h14a2 2 0 002-2v-4M17 8l-5-5-5 5M12 3v12"/>
+                    </svg>
+                    <h3>Drop multiple audio files here</h3>
+                    <p>or click to browse — select as many files as you want</p>
+                    <div class="formats">MP3 · WAV · M4A · AAC · FLAC · OGG · MP4 · MOV · MKV · WEBM</div>
+                </div>
+
+                <!-- Controls -->
+                <div class="bulk-controls" id="bulk-controls" style="display:none;">
+                    <div class="bulk-summary-row">
+                        <span id="bulk-status-text" class="bulk-status-text">Ready</span>
+                        <div style="display:flex;gap:8px;">
+                            <button class="btn btn-primary" id="bulk-start-btn" onclick="startBulkProcessing()">
+                                ▶ Start Processing
+                            </button>
+                            <button class="btn" id="bulk-export-btn" onclick="exportBulkToExcel()" style="display:none;">
+                                ⬇ Export to Excel
+                            </button>
+                            <button class="btn" onclick="clearBulkQueue()">✕ Clear</button>
+                        </div>
+                    </div>
+
+                    <!-- Overall Progress Bar -->
+                    <div class="bulk-progress-bar" id="bulk-progress-bar" style="display:none;">
+                        <div class="bulk-progress-fill" id="bulk-progress-fill"></div>
+                    </div>
+
+                    <!-- File Queue -->
+                    <div class="bulk-queue" id="bulk-queue"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Follow-ups Tab -->
+        <div id="tab-followups" class="tab-content">
+            <div class="followup-section">
+                <div class="followup-header">
+                    <h3>✅ Follow-up & Email Center</h3>
+                    <span id="followup-count" class="followup-count"></span>
+                </div>
+                <div id="followup-list" class="followup-list">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+                        <h3>No follow-ups yet</h3>
+                        <p>Process some sales calls to see pending actions here.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Email Modal -->
+        <div class="email-modal-overlay" id="email-modal" style="display:none;" onclick="closeEmailModal(event)">
+            <div class="email-modal email-modal-wide">
+                <div class="email-modal-header">
+                    <h3>✉️ Professional Email Preview</h3>
+                    <div class="email-view-tabs">
+                        <button class="email-tab-btn active" id="email-tab-html" onclick="switchEmailTab('html')">HTML Preview</button>
+                        <button class="email-tab-btn" id="email-tab-text" onclick="switchEmailTab('text')">Plain Text</button>
+                    </div>
+                    <button class="email-modal-close" onclick="document.getElementById('email-modal').style.display='none'">&times;</button>
+                </div>
+                <div class="email-modal-body">
+                    <div id="email-loading" style="display:none; text-align:center; padding:30px;">
+                        <div class="spinner"></div>
+                        <p style="margin-top:12px; color:var(--text-muted);">Generating professional branded email...</p>
+                    </div>
+                    <!-- HTML preview (rendered in iframe for isolation) -->
+                    <div id="email-html-view" class="email-html-view">
+                        <iframe id="email-iframe" class="email-iframe" sandbox="allow-same-origin"></iframe>
+                    </div>
+                    <!-- Plain text fallback -->
+                    <pre id="email-content" class="email-content" style="display:none;"></pre>
+                </div>
+                <div class="email-modal-footer">
+                    <button class="btn btn-primary" onclick="copyEmailHTML()" id="btn-copy-html">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
+                        <span id="copy-html-label">Copy HTML</span>
+                    </button>
+                    <button class="btn" onclick="copyEmailText()">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                        <span id="copy-email-label">Copy Text</span>
+                    </button>
+                    <button class="btn btn-send-email" onclick="openSendEmailPanel()" id="btn-send-email">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        Send Email
+                    </button>
+                    <button class="btn" onclick="document.getElementById('email-modal').style.display='none'">Close</button>
+                </div>
+                <!-- Inline send panel (shown when "Send Email" is clicked) -->
+                <div id="send-email-panel" class="send-email-panel" style="display:none;">
+                    <div class="send-email-panel-inner">
+                        <h4>Send via Office 365</h4>
+                        <div class="send-email-field">
+                            <label for="send-to-email">To</label>
+                            <input type="email" id="send-to-email" placeholder="recipient@example.com" autocomplete="email">
+                        </div>
+                        <div class="send-email-field">
+                            <label for="send-subject">Subject</label>
+                            <input type="text" id="send-subject" placeholder="Auto-generated subject">
+                        </div>
+                        <div class="send-email-actions">
+                            <button class="btn btn-primary" onclick="sendEmailNow()" id="btn-send-now">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                                <span id="send-now-label">Send</span>
+                            </button>
+                            <button class="btn" onclick="closeSendPanel()">Cancel</button>
+                        </div>
+                        <div id="send-email-status" class="send-email-status" style="display:none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Pipeline Progress -->
         <div class="progress-container" id="progress-container">
             <div class="pipeline">
@@ -167,6 +442,10 @@
                 <div class="pipeline-step" data-step="preprocessor">Preprocessing</div>
                 <div class="pipeline-step" data-step="transcription">Transcription</div>
                 <div class="pipeline-step" data-step="validation">Validation</div>
+                <div class="pipeline-step" data-step="refinement">Refinement</div>
+                <div class="pipeline-step" data-step="summary">Summary</div>
+                <div class="pipeline-step" data-step="sentiment">Sentiment</div>
+                <div class="pipeline-step" data-step="diarization">Speakers</div>
                 <div class="pipeline-step" data-step="storage">Storage</div>
             </div>
             <div class="progress-header">
@@ -182,8 +461,377 @@
         <!-- Results -->
         <div id="result-container"></div>
 
-    </div>
+        <!-- NLP Analysis Panel (shown after transcription) -->
+        <div id="nlp-panel" style="display:none;" class="nlp-panel">
 
-    <script src="/static/js/app.js"></script>
+            <!-- Call Summary Card -->
+            <div class="nlp-card" id="summary-card" style="display:none;">
+                <div class="nlp-card-header">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    <span>Call Summary</span>
+                    <button id="copy-summary-btn" class="copy-btn" onclick="copySummary()" title="Copy summary to clipboard">
+                        <svg id="copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15">
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+                            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/>
+                        </svg>
+                        <svg id="copy-check-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="15" height="15" style="display:none;">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                        <span id="copy-btn-label">Copy</span>
+                    </button>
+                </div>
+                <p id="summary-text" class="nlp-body-text"></p>
+            </div>
+
+
+            <!-- Sales Intelligence Card -->
+            <div class="nlp-card" id="sales-card" style="display:none;">
+                <div class="nlp-card-header">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                    <span>Sales Intelligence</span>
+                    <span id="stage-badge" class="stage-badge"></span>
+                    <button class="copy-btn" onclick="copySalesJSON()" title="Copy as JSON" style="margin-left:8px;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                        <span id="sales-json-btn-label">Copy JSON</span>
+                    </button>
+                </div>
+                <div class="sales-grid">
+                    <div class="sales-meta-row">
+                        <div class="sales-meta-item">
+                            <span class="sales-meta-label">Intent</span>
+                            <span id="sales-intent-badge" class="intent-badge"></span>
+                        </div>
+                        <div class="sales-meta-item" id="sales-company-item" style="display:none;">
+                            <span class="sales-meta-label">Company</span>
+                            <span id="sales-company-value" class="sales-meta-value"></span>
+                        </div>
+                        <div class="sales-meta-item" id="sales-receiver-item" style="display:none;">
+                            <span class="sales-meta-label">Contact</span>
+                            <span id="sales-receiver-value" class="sales-meta-value"></span>
+                        </div>
+                    </div>
+                    <div id="sales-pains-block" style="display:none;">
+                        <div class="sales-section-label">💡 Pain Points</div>
+                        <ul id="sales-pains-list" class="objections-list pain-points-list"></ul>
+                    </div>
+                    <div id="sales-objections-block" style="display:none;">
+                        <div class="sales-section-label">⚠ Objections</div>
+                        <ul id="sales-objections-list" class="objections-list"></ul>
+                    </div>
+                    <div id="sales-next-action-block" style="display:none;">
+                        <div class="sales-section-label">📋 Next Action</div>
+                        <p id="sales-next-action" class="sales-body-text"></p>
+                    </div>
+                    <div id="sales-reason-block" style="display:none;">
+                        <div class="sales-section-label">💡 Stage Reason</div>
+                        <p id="sales-stage-reason" class="sales-body-text sales-muted"></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Refined Transcript Card -->
+            <div class="nlp-card" id="refined-card" style="display:none;">
+                <div class="nlp-card-header">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 013 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+                    <span>Refined Transcript</span>
+                </div>
+                <p id="refined-text" class="nlp-body-text"></p>
+            </div>
+
+            <!-- Speaker Conversation Card (collapsible) -->
+            <div class="nlp-card" id="speaker-card" style="display:none;">
+                <div class="nlp-card-header speaker-toggle" onclick="toggleSpeakerPanel()" style="cursor:pointer;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+                    <span>Speaker Conversation</span>
+                    <span id="speaker-turn-count" class="speaker-count-badge"></span>
+                    <div style="margin-left:auto; display:flex; align-items:center; gap:8px;">
+                        <button class="btn" id="download-speakers-btn"
+                                style="padding:4px 12px;font-size:12px;"
+                                onclick="event.stopPropagation(); downloadSpeakerTranscript()">
+                            &#8595; Download TXT
+                        </button>
+                        <svg id="speaker-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" width="16" height="16"
+                             style="transition:transform 0.25s; flex-shrink:0;">
+                            <polyline points="6 9 12 15 18 9"/>
+                        </svg>
+                    </div>
+                </div>
+                <!-- Collapsed by default -->
+                <div id="speaker-body" class="speaker-body" style="display:none;">
+                    <div id="speaker-conversation" class="speaker-conversation"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Client Intelligence Panel (auto-appears after transcription) -->
+        <div id="client-intel-panel" style="display:none; margin:0 0 18px 0;"></div>
+
+        <!-- Pipeline Tab -->
+        <div id="tab-pipeline" class="tab-content">
+            <div class="pipeline-header">
+                <h2 class="pipeline-title">Sales Pipeline</h2>
+                <button class="btn" onclick="loadPipeline()" style="padding:6px 14px;font-size:13px;">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
+                    Refresh
+                </button>
+            </div>
+            <div id="kanban-board" class="kanban-board">
+                <div class="kanban-loading">Loading pipeline...</div>
+            </div>
+        </div>
+
+        <!-- Inbox Tab -->
+        <div id="tab-inbox" class="tab-content">
+            <!-- Top bar: title + pills + refresh -->
+            <div class="inbox-topbar">
+                <div class="inbox-title-row">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+                    <span class="inbox-title-text">Inbox</span>
+                </div>
+                <!-- Sub-tab pills -->
+                <div class="inbox-pills">
+                    <button class="inbox-pill active" id="pill-queue" onclick="showInboxSection('queue')">
+                        Review Queue
+                        <span class="inbox-pill-badge" id="queue-count-pill"></span>
+                    </button>
+                    <button class="inbox-pill" id="pill-threads" onclick="showInboxSection('threads')">
+                        All Conversations
+                        <span class="inbox-pill-badge" id="threads-count-pill"></span>
+                    </button>
+                </div>
+                <button class="btn inbox-refresh-btn" id="inbox-refresh-btn"
+                        onclick="refreshInboxSection()" title="Refresh">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
+                    Refresh
+                </button>
+            </div>
+
+            <!-- ── Section 1: Review Queue ── -->
+            <div id="inbox-section-queue">
+                <p class="inbox-section-desc">Replies needing your action before sending</p>
+                <div id="inbox-drafts-list" class="inbox-drafts-list">
+                    <div class="empty-state">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"/></svg>
+                        <h3>All clear</h3>
+                        <p>No replies waiting for review.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ── Section 2: All Conversations ── -->
+            <div id="inbox-section-threads" style="display:none;">
+                <p class="inbox-section-desc">Full history of all email conversations with clients</p>
+                <div id="inbox-threads-list" class="inbox-threads-list">
+                    <div style="padding:40px;text-align:center;color:var(--text-muted);">Loading conversations…</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Thread Detail Panel (slide-in from right) -->
+        <div id="thread-panel-overlay" class="thread-panel-overlay" style="display:none;" onclick="closeThreadPanel(event)">
+            <div class="thread-panel" id="thread-panel">
+                <div class="thread-panel-header">
+                    <div class="thread-panel-who">
+                        <div class="thread-panel-avatar" id="thread-panel-avatar">—</div>
+                        <div>
+                            <div class="thread-panel-name"    id="thread-panel-name">—</div>
+                            <div class="thread-panel-email"   id="thread-panel-email">—</div>
+                        </div>
+                    </div>
+                    <div class="thread-panel-meta">
+                        <span class="thread-panel-count"   id="thread-panel-count"></span>
+                        <span class="thread-panel-subject" id="thread-panel-subject"></span>
+                    </div>
+                    <button class="thread-panel-close" onclick="document.getElementById('thread-panel-overlay').style.display='none'">&times;</button>
+                </div>
+                <div class="thread-panel-body" id="thread-panel-body">
+                    <div style="padding:40px;text-align:center;color:var(--text-muted);">Loading…</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Draft Review Modal -->
+        <div id="draft-modal" class="draft-modal-overlay" style="display:none;" onclick="closeDraftModal(event)">
+            <div class="draft-modal-panel" id="draft-modal-panel">
+                <!-- Header -->
+                <div class="draft-modal-header">
+                    <div class="draft-modal-title-row">
+                        <span class="draft-intent-badge" id="draft-intent-badge">REVIEW</span>
+                        <span class="draft-recipient" id="draft-recipient">—</span>
+                    </div>
+                    <div class="draft-client-msg-label">Client message</div>
+                    <div class="draft-client-msg" id="draft-client-msg">—</div>
+                    <button class="contact-modal-close" onclick="document.getElementById('draft-modal').style.display='none'">&times;</button>
+                </div>
+                <!-- Body: 2-column -->
+                <div class="draft-modal-body">
+                    <!-- LEFT: Conversation history -->
+                    <div class="draft-history-col">
+                        <div class="draft-col-title">Conversation History</div>
+                        <div class="draft-history-list" id="draft-history-list"></div>
+                    </div>
+                    <!-- RIGHT: Editable reply -->
+                    <div class="draft-reply-col">
+                        <div class="draft-col-title">Your Reply</div>
+                        <input type="text" id="draft-subject-input" class="draft-subject-input" placeholder="Subject">
+                        <textarea id="draft-body-input" class="draft-body-input" rows="10" placeholder="Write your reply here..."></textarea>
+                        <!-- Attachment upload -->
+                        <div class="draft-attach-row">
+                            <label class="draft-attach-btn" for="draft-file-input">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/></svg>
+                                Attach File
+                            </label>
+                            <input type="file" id="draft-file-input" style="display:none;"
+                                   accept=".pdf,.doc,.docx,.ppt,.pptx"
+                                   onchange="uploadDraftAttachment(this)">
+                            <span class="draft-attach-name" id="draft-attach-name"></span>
+                        </div>
+                        <!-- Actions -->
+                        <div class="draft-actions">
+                            <button class="btn btn-primary" id="draft-send-btn" onclick="sendDraft()">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                                <span id="draft-send-label">Send Reply</span>
+                            </button>
+                            <button class="btn" onclick="dismissDraft()">Dismiss</button>
+                        </div>
+                        <div class="draft-status" id="draft-status" style="display:none;"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contacts Tab -->
+        <div id="tab-contacts" class="tab-content">
+            <!-- Stats Row -->
+            <div class="contacts-header">
+                <div class="contacts-stats-row">
+                    <div class="cstat-card">
+                        <span class="cstat-val" id="cs-total">—</span>
+                        <span class="cstat-lbl">Total Contacts</span>
+                    </div>
+                    <div class="cstat-card cstat-new">
+                        <span class="cstat-val" id="cs-new">—</span>
+                        <span class="cstat-lbl">New Leads</span>
+                    </div>
+                    <div class="cstat-card cstat-existing">
+                        <span class="cstat-val" id="cs-existing">—</span>
+                        <span class="cstat-lbl">Existing Clients</span>
+                    </div>
+                    <button class="btn" onclick="loadContacts()" style="margin-left:auto;padding:6px 14px;font-size:13px;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-4.5"/></svg>
+                        Refresh
+                    </button>
+                </div>
+                <!-- Excel Import Row -->
+                <div class="excel-import-row" id="excel-import-row">
+                    <label class="excel-import-label">📥 Import from Excel / CSV</label>
+                    <div class="excel-import-controls">
+                        <input type="file" id="excel-file-input" accept=".xlsx,.xls,.csv"
+                               style="display:none;" onchange="document.getElementById('excel-import-filename').textContent = this.files[0]?.name || ''">
+                        <label for="excel-file-input" class="excel-pick-btn">Choose File</label>
+                        <span id="excel-import-filename" class="excel-filename-label">No file chosen</span>
+                        <button id="excel-import-btn" class="btn btn-primary" onclick="importContactsFromExcel()" style="padding:6px 16px;font-size:13px;">Import</button>
+                    </div>
+                    <div id="excel-import-result"></div>
+                </div>
+                <!-- Filters -->
+                <div class="contacts-filters">
+                    <input type="search" id="contacts-search" class="contacts-search-input"
+                           placeholder="Search by company or contact name..."
+                           oninput="filterContactsLocal()">
+                    <select id="contacts-rep" onchange="loadContacts()">
+                        <option value="">All Reps</option>
+                        <option>Sona Banerjee</option>
+                        <option>Ashok Kumar</option>
+                        <option>Rajib Deka</option>
+                        <option>Mutturaj</option>
+                    </select>
+                    <select id="contacts-opportunity" onchange="loadContacts()">
+                        <option value="">All Opportunities</option>
+                        <option>Artificial Intelligence</option>
+                        <option>Humanet</option>
+                        <option>LN</option>
+                        <option>Microsoft</option>
+                        <option>Syteline</option>
+                        <option>Dedicated</option>
+                    </select>
+                    <select id="contacts-type" onchange="loadContacts()">
+                        <option value="">All Types</option>
+                        <option value="new">New Leads</option>
+                        <option value="existing">Existing Clients</option>
+                    </select>
+                </div>
+            </div>
+            <!-- Contacts List -->
+            <div id="contacts-list" class="contacts-list">
+                <div class="empty-state">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
+                    <h3>No contacts yet</h3>
+                    <p>Contacts are automatically created when call recordings are processed.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Contact Detail Modal -->
+        <div id="contact-modal" class="contact-modal-overlay" style="display:none;" onclick="closeContactModal(event)">
+            <div class="contact-modal-panel">
+                <div class="contact-modal-header">
+                    <div class="cm-identity">
+                        <div class="cm-avatar" id="cm-avatar">?</div>
+                        <div>
+                            <div class="cm-name" id="cm-name">—</div>
+                            <div class="cm-company" id="cm-company">—</div>
+                        </div>
+                        <span id="cm-type-badge" class="cm-type-badge">NEW</span>
+                    </div>
+                    <button class="contact-modal-close" onclick="document.getElementById('contact-modal').style.display='none'">&times;</button>
+                </div>
+                <div class="contact-modal-body">
+                    <!-- Next Pitch Banner -->
+                    <div id="cm-next-pitch" class="cm-next-pitch" style="display:none;">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16"><path d="M22 2L11 13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                        <span id="cm-next-pitch-text"></span>
+                    </div>
+                    <!-- Contact Details -->
+                    <div class="cm-section">
+                        <div class="cm-section-title">Contact Details</div>
+                        <div id="cm-details" class="cm-details-grid"></div>
+                    </div>
+                    <!-- Linked Opportunities -->
+                    <div class="cm-section">
+                        <div class="cm-section-title">Linked Opportunities</div>
+                        <div id="cm-opportunities" class="cm-opp-list"></div>
+                    </div>
+                    <!-- Add Opportunity -->
+                    <div class="cm-section">
+                        <div class="cm-section-title">Add Opportunity</div>
+                        <div class="cm-add-opp-row">
+                            <select id="cm-opp-select" class="cm-opp-select">
+                                <option value="">Select opportunity...</option>
+                            </select>
+                            <select id="cm-opp-status" class="cm-opp-select">
+                                <option value="prospect">Prospect</option>
+                                <option value="active">Active</option>
+                                <option value="pitched">Pitched</option>
+                                <option value="closed_won">Closed Won</option>
+                                <option value="closed_lost">Closed Lost</option>
+                            </select>
+                            <button class="btn btn-primary" onclick="addContactOpportunity()" style="padding:6px 14px;font-size:13px;">Add</button>
+                        </div>
+                    </div>
+                    <!-- Call History -->
+                    <div class="cm-section">
+                        <div class="cm-section-title">Call History</div>
+                        <div id="cm-calls" class="cm-calls-list"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div><!-- /#app-content -->
+
+    <script src="/static/js/app.js?v=11"></script>
 </body>
 </html>
